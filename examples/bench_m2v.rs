@@ -22,7 +22,7 @@ fn main() {
     let file_bytes = std::fs::metadata(&path).expect("stat .m2v").len();
 
     let open_no_crc_ns = bench_ns(200, || {
-        let e = Embedder::<384>::open(
+        let e = Embedder::<256>::open(
             &path,
             OpenOptions {
                 verify_checksum: false,
@@ -34,7 +34,7 @@ fn main() {
     });
 
     let open_crc_ns = bench_ns(20, || {
-        let e = Embedder::<384>::open(
+        let e = Embedder::<256>::open(
             &path,
             OpenOptions {
                 verify_checksum: true,
@@ -46,7 +46,7 @@ fn main() {
     });
 
     let emb = Arc::new(
-        Embedder::<384>::open(
+        Embedder::<256>::open(
             &path,
             OpenOptions {
                 verify_checksum: false,
@@ -60,7 +60,7 @@ fn main() {
     let medium_text = "zero allocation static embedding runtime backed by memory mapped weights and SIMD fused normalization for fast local vector search";
     let long_text = "rust vector database static embedding inference engine zero copy mmap alignment avx2 fma neon ".repeat(35);
 
-    let mut out = [0.0f32; 384];
+    let mut out = [0.0f32; 256];
     let short_tokens = emb.embed_into(short_text, &mut out);
     let medium_tokens = emb.embed_into(medium_text, &mut out);
     let long_tokens = emb.embed_into(&long_text, &mut out);
@@ -100,7 +100,7 @@ fn main() {
     for _ in 0..threads {
         let e = Arc::clone(&emb);
         handles.push(std::thread::spawn(move || {
-            let mut buf = [0.0f32; 384];
+            let mut buf = [0.0f32; 256];
             for _ in 0..iters_per_thread {
                 let n = e.embed_into(black_box(medium_text), black_box(&mut buf));
                 black_box(n);
