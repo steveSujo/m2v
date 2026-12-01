@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "m2v-distill"
+version = "0.1.0"
+description = "Offline distillation and .m2v v1 binary packer for m2v"
+requires-python = ">=3.10"
+dependencies = [
+    "model2vec[distill]",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["m2v_distill*"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
