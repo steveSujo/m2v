@@ -87,16 +87,24 @@ def load_f32_model(
         if weights.ndim == 2 and weights.shape[1] > dims:
             weights = weights[:, :dims]
     else:
+        import inspect
+
         from model2vec.distill import distill
 
-        model = distill(
-            model_name=model_name,
-            pca_dims=dims,
-            apply_zipf=apply_zipf,
-            vocabulary=vocab,
-            device=device,
-            quantize_to="float32",
-        )
+        sig = inspect.signature(distill).parameters
+        kwargs: dict[str, Any] = {
+            "model_name": model_name,
+            "pca_dims": dims,
+            "vocabulary": vocab,
+            "device": device,
+            "quantize_to": "float32",
+        }
+        if "apply_zipf" in sig:
+            kwargs["apply_zipf"] = apply_zipf
+        elif "sif_coefficient" in sig:
+            kwargs["sif_coefficient"] = 0.0001 if apply_zipf else None
+
+        model = distill(**kwargs)
         weights = np.asarray(model.embedding, dtype=np.float32)
 
     return validate_weight_matrix(weights, dims), model.tokenizer
