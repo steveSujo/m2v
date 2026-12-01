@@ -1,15 +1,36 @@
+#[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
 use std::mem::size_of;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
 
+#[cfg(not(target_arch = "wasm32"))]
 use memmap2::Mmap;
 
 use crate::format::{Header, VocabSlot, FLAG_HAS_COL_SCALES, MAGIC, VERSION_V1};
 use crate::{M2vError, OpenOptions};
 
-/// Zero-allocation static embedding runtime backed by an immutable memory map.
+pub(crate) enum Buffer {
+    #[cfg(not(target_arch = "wasm32"))]
+    Mmap(Mmap),
+    Bytes(&'static [u8]),
+    Owned(Box<[u8]>),
+}
+
+impl Buffer {
+    fn as_slice(&self) -> &[u8] {
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            Buffer::Mmap(m) => m,
+            Buffer::Bytes(b) => b,
+            Buffer::Owned(b) => b,
+        }
+    }
+}
+
+/// Zero-allocation static embedding runtime backed by an immutable memory map or byte buffer.
 pub struct Embedder<const D: usize = 256> {
-    pub(crate) _mmap: Mmap,
+    pub(crate) _buffer: Buffer,
     #[allow(dead_code)]
     pub(crate) flags: u16,
     pub(crate) vocab_size: usize,
@@ -33,7 +54,7 @@ pub struct Embedder<const D: usize = 256> {
     pub(crate) weights: *const i8,
 }
 
-// Safety: _mmap is immutable and outlives all derived raw pointers.
+// Safety: _buffer is immutable and outlives all derived raw pointers.
 unsafe impl<const D: usize> Send for Embedder<D> {}
 unsafe impl<const D: usize> Sync for Embedder<D> {}
 
@@ -65,17 +86,36 @@ fn checked_end(offset: u64, byte_len: usize, file_len: usize) -> Result<usize, M
 
 impl<const D: usize> Embedder<D> {
     /// Opens and validates an `.m2v` file via zero-copy mmap.
+    #[cfg(not(target_arch = "wasm32"))]
     pub fn open(path: impl AsRef<Path>, opts: OpenOptions) -> Result<Self, M2vError> {
         let file = File::open(path)?;
         // Safety: The file is opened read-only and we treat the mapping as immutable.
         let mmap = unsafe { Mmap::map(&file)? };
-        let len = mmap.len();
+        Self::from_buffer(Buffer::Mmap(mmap), opts)
+    }
+
+    /// Validates and wraps a static `.m2v` byte slice (for `include_bytes!` or `wasm32`).
+    ///
+    /// The underlying slice must preserve 8-byte alignment for `vocab_offset` and
+    /// 4-byte alignment for `scales_offset`; otherwise [`M2vError::CorruptLayout`] is returned.
+    pub fn from_bytes(bytes: &'static [u8], opts: OpenOptions) -> Result<Self, M2vError> {
+        Self::from_buffer(Buffer::Bytes(bytes), opts)
+    }
+
+    /// Validates and wraps an owned `.m2v` byte buffer (for `wasm32` or preloaded assets).
+    pub fn from_owned(bytes: Box<[u8]>, opts: OpenOptions) -> Result<Self, M2vError> {
+        Self::from_buffer(Buffer::Owned(bytes), opts)
+    }
+
+    fn from_buffer(buffer: Buffer, opts: OpenOptions) -> Result<Self, M2vError> {
+        let data = buffer.as_slice();
+        let len = data.len();
 
         if len < size_of::<Header>() {
             return Err(M2vError::InvalidHeader);
         }
 
-        let header = read_header(&mmap[..size_of::<Header>()]);
+        let header = read_header(&data[..size_of::<Header>()]);
         if header.magic != MAGIC || header.version != VERSION_V1 {
             return Err(M2vError::InvalidHeader);
         }
@@ -102,7 +142,7 @@ impl<const D: usize> Embedder<D> {
         }
 
         if opts.verify_checksum {
-            let actual = crc32fast::hash(&mmap[size_of::<Header>()..]);
+            let actual = crc32fast::hash(&data[size_of::<Header>()..]);
             if actual != header.checksum {
                 return Err(M2vError::ChecksumMismatch);
             }
@@ -142,12 +182,21 @@ impl<const D: usize> Embedder<D> {
             return Err(M2vError::CorruptLayout);
         }
 
-        let base_ptr = mmap.as_ptr();
-        if !weights_off.is_multiple_of(32) || !(base_ptr as usize + weights_off).is_multiple_of(32) {
+        let base_ptr = data.as_ptr();
+        if !weights_off.is_multiple_of(32)
+            || !(base_ptr as usize + vocab_off).is_multiple_of(std::mem::align_of::<VocabSlot>())
+            || !(base_ptr as usize + scales_off).is_multiple_of(std::mem::align_of::<f32>())
+        {
             return Err(M2vError::CorruptLayout);
         }
 
-        // Safety: vocab_off is 8-byte aligned and vocab_bytes fits within mmap.
+        #[cfg(not(target_arch = "wasm32"))]
+        if matches!(buffer, Buffer::Mmap(_)) && !(base_ptr as usize + weights_off).is_multiple_of(32)
+        {
+            return Err(M2vError::CorruptLayout);
+        }
+
+        // Safety: vocab_off and base_ptr + vocab_off are 8-byte aligned and vocab_bytes fits within data.
         let slots_ptr = unsafe { base_ptr.add(vocab_off).cast::<VocabSlot>() };
         let slots_slice = unsafe { std::slice::from_raw_parts(slots_ptr, table_cap) };
 
@@ -168,7 +217,7 @@ impl<const D: usize> Embedder<D> {
             return Err(M2vError::CorruptLayout);
         }
 
-        // Safety: All offsets and byte ranges were validated above against `mmap.len()`.
+        // Safety: All offsets and byte ranges were validated above against `data.len()`.
         let strings = unsafe { base_ptr.add(strings_off) };
         let row_scales = unsafe { base_ptr.add(scales_off).cast::<f32>() };
         let col_scales = if has_col_scales {
@@ -179,7 +228,7 @@ impl<const D: usize> Embedder<D> {
         let weights = unsafe { base_ptr.add(weights_off).cast::<i8>() };
 
         Ok(Self {
-            _mmap: mmap,
+            _buffer: buffer,
             flags: header.flags,
             vocab_size,
             table_mask: table_cap - 1,
