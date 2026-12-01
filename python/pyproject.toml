@@ -18,6 +18,9 @@ dev = [
     "ruff",
 ]
 
+[project.scripts]
+m2v-distill = "m2v_distill.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["m2v_distill*"]
