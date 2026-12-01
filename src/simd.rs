@@ -97,8 +97,8 @@ unsafe fn accumulate_row_neon(out: &mut [f32], row: &[i8], scale: f32) {
 pub(crate) fn finalize<const D: usize>(out: &mut [f32; D], col_scales: Option<*const f32>) {
     if let Some(cs_ptr) = col_scales {
         // Safety: open() validated col_scales points to D f32 values.
-        let cs = unsafe { std::slice::from_raw_parts(cs_ptr, D) };
-        for (o, &c) in out.iter_mut().zip(cs.iter()) {
+        for (i, o) in out.iter_mut().enumerate() {
+            let c = unsafe { std::ptr::read_unaligned(cs_ptr.add(i)) };
             *o *= c;
         }
     }
@@ -128,7 +128,7 @@ pub(crate) fn embed_into_impl<const D: usize>(
         let tid = token_id as usize;
         // Safety: open() validated every slot token_id < vocab_size, row_scales has vocab_size elements,
         // and weights has vocab_size * D elements.
-        let scale = unsafe { *emb.row_scales.add(tid) };
+        let scale = unsafe { std::ptr::read_unaligned(emb.row_scales.add(tid)) };
         let row = unsafe { std::slice::from_raw_parts(emb.weights.add(tid * D), D) };
         accumulate_row(out, row, scale);
         count += 1;

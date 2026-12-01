@@ -3,6 +3,7 @@ use std::fs::File;
 use std::mem::size_of;
 #[cfg(not(target_arch = "wasm32"))]
 use std::path::Path;
+use std::sync::Arc;
 
 #[cfg(not(target_arch = "wasm32"))]
 use memmap2::Mmap;
@@ -15,6 +16,7 @@ pub(crate) enum Buffer {
     Mmap(Mmap),
     Bytes(&'static [u8]),
     Owned(Box<[u8]>),
+    Shared(Arc<[u8]>),
 }
 
 impl Buffer {
@@ -24,6 +26,7 @@ impl Buffer {
             Buffer::Mmap(m) => m,
             Buffer::Bytes(b) => b,
             Buffer::Owned(b) => b,
+            Buffer::Shared(b) => b,
         }
     }
 }
@@ -95,9 +98,6 @@ impl<const D: usize> Embedder<D> {
     }
 
     /// Validates and wraps a static `.m2v` byte slice (for `include_bytes!` or `wasm32`).
-    ///
-    /// The underlying slice must preserve 8-byte alignment for `vocab_offset` and
-    /// 4-byte alignment for `scales_offset`; otherwise [`M2vError::CorruptLayout`] is returned.
     pub fn from_bytes(bytes: &'static [u8], opts: OpenOptions) -> Result<Self, M2vError> {
         Self::from_buffer(Buffer::Bytes(bytes), opts)
     }
@@ -105,6 +105,11 @@ impl<const D: usize> Embedder<D> {
     /// Validates and wraps an owned `.m2v` byte buffer (for `wasm32` or preloaded assets).
     pub fn from_owned(bytes: Box<[u8]>, opts: OpenOptions) -> Result<Self, M2vError> {
         Self::from_buffer(Buffer::Owned(bytes), opts)
+    }
+
+    /// Validates and wraps a shared immutable `.m2v` buffer (`Arc<[u8]>`).
+    pub fn from_shared(bytes: impl Into<Arc<[u8]>>, opts: OpenOptions) -> Result<Self, M2vError> {
+        Self::from_buffer(Buffer::Shared(bytes.into()), opts)
     }
 
     fn from_buffer(buffer: Buffer, opts: OpenOptions) -> Result<Self, M2vError> {
@@ -183,10 +188,7 @@ impl<const D: usize> Embedder<D> {
         }
 
         let base_ptr = data.as_ptr();
-        if !weights_off.is_multiple_of(32)
-            || !(base_ptr as usize + vocab_off).is_multiple_of(std::mem::align_of::<VocabSlot>())
-            || !(base_ptr as usize + scales_off).is_multiple_of(std::mem::align_of::<f32>())
-        {
+        if !weights_off.is_multiple_of(32) {
             return Err(M2vError::CorruptLayout);
         }
 
@@ -196,12 +198,13 @@ impl<const D: usize> Embedder<D> {
             return Err(M2vError::CorruptLayout);
         }
 
-        // Safety: vocab_off and base_ptr + vocab_off are 8-byte aligned and vocab_bytes fits within data.
+        // Safety: vocab_off and vocab_bytes fit within data; callers read slots via read_unaligned.
         let slots_ptr = unsafe { base_ptr.add(vocab_off).cast::<VocabSlot>() };
-        let slots_slice = unsafe { std::slice::from_raw_parts(slots_ptr, table_cap) };
 
         let mut has_empty = false;
-        for slot in slots_slice {
+        for i in 0..table_cap {
+            // Safety: i < table_cap and vocab_bytes fits within data.
+            let slot = unsafe { std::ptr::read_unaligned(slots_ptr.add(i)) };
             if slot.hash == 0 {
                 has_empty = true;
                 continue;

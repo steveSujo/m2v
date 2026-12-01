@@ -1,9 +1,10 @@
 use std::fs::File;
 use std::io::Write;
 use std::mem::size_of;
+use std::sync::Arc;
 
 use m2v::format::{fnv1a_64, Header, VocabSlot, FLAG_LOWERCASE, MAGIC, VERSION_V1};
-use m2v::{Embedder, M2vError, OpenOptions};
+use m2v::{Embedder, OpenOptions};
 
 fn build_valid_m2v_bytes(dims: usize, tokens: &[&str]) -> Vec<u8> {
     let vocab_size = tokens.len();
@@ -140,14 +141,33 @@ fn embed_from_bytes_and_owned_match_open() {
 }
 
 #[test]
-fn from_bytes_rejects_unaligned_slice() {
-    let bytes = build_valid_m2v_bytes(256, &["hello", "world"]);
+fn from_shared_and_unaligned_include_bytes() {
+    let bytes = build_valid_m2v_bytes(256, &["hello", "world", "rust"]);
+    let opts = OpenOptions {
+        verify_checksum: true,
+        max_tokens: 256,
+    };
+
+    let shared_buf: Arc<[u8]> = Arc::from(bytes.clone().into_boxed_slice());
+    let emb_shared_a =
+        Embedder::<256>::from_shared(Arc::clone(&shared_buf), opts).expect("from_shared a");
+    let emb_shared_b = Embedder::<256>::from_shared(shared_buf, opts).expect("from_shared b");
+    assert_eq!(
+        emb_shared_a.embed("hello rust"),
+        emb_shared_b.embed("hello rust")
+    );
+
+    // 1-byte-unaligned static slice simulating raw include_bytes!
     let mut padded = Vec::with_capacity(bytes.len() + 1);
     padded.push(0u8);
     padded.extend_from_slice(&bytes);
     let leaked: &'static [u8] = Box::leak(padded.into_boxed_slice());
     let unaligned = &leaked[1..];
 
-    let err = Embedder::<256>::from_bytes(unaligned, OpenOptions::default());
-    assert!(matches!(err, Err(M2vError::CorruptLayout)));
+    let emb_unaligned =
+        Embedder::<256>::from_bytes(unaligned, opts).expect("unaligned from_bytes");
+    assert_eq!(
+        emb_unaligned.embed("hello rust"),
+        emb_shared_a.embed("hello rust")
+    );
 }

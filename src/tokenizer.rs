@@ -7,7 +7,7 @@ pub(crate) fn probe_vocab<const D: usize>(emb: &Embedder<D>, token: &[u8]) -> Op
     let mut idx = (hash as usize) & emb.table_mask;
     loop {
         // Safety: idx is masked by table_mask (< table_cap) and open() verified at least one empty slot exists.
-        let slot = unsafe { *emb.slots.add(idx) };
+        let slot = unsafe { std::ptr::read_unaligned(emb.slots.add(idx)) };
         if slot.hash == 0 {
             return None;
         }
