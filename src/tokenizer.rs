@@ -1,5 +1,5 @@
 use crate::embedder::Embedder;
-use crate::format::{fnv1a_64, FLAG_LOWERCASE, FLAG_WORDPIECE};
+use crate::format::{fnv1a_64, FLAG_LOWERCASE, FLAG_SPLIT_CAMEL, FLAG_WORDPIECE};
 
 #[inline]
 pub(crate) fn probe_vocab<const D: usize>(emb: &Embedder<D>, token: &[u8]) -> Option<u32> {
@@ -103,6 +103,17 @@ fn tokenize_wordpiece<const D: usize>(
     }
 }
 
+#[inline]
+fn is_camel_boundary(bytes: &[u8], i: usize) -> bool {
+    let prev = bytes[i - 1];
+    let curr = bytes[i];
+    (prev.is_ascii_lowercase() && curr.is_ascii_uppercase())
+        || (prev.is_ascii_uppercase()
+            && curr.is_ascii_uppercase()
+            && i + 1 < bytes.len()
+            && bytes[i + 1].is_ascii_lowercase())
+}
+
 pub(crate) fn tokenize_each_impl<const D: usize>(
     emb: &Embedder<D>,
     text: &str,
@@ -115,6 +126,7 @@ pub(crate) fn tokenize_each_impl<const D: usize>(
     let bytes = text.as_bytes();
     let lowercase = (emb.flags & FLAG_LOWERCASE) != 0;
     let wordpiece = (emb.flags & FLAG_WORDPIECE) != 0;
+    let split_camel = (emb.flags & FLAG_SPLIT_CAMEL) != 0;
     let mut lower_buf = [0u8; 64];
     let mut emitted = 0usize;
     let mut i = 0usize;
@@ -137,6 +149,9 @@ pub(crate) fn tokenize_each_impl<const D: usize>(
                 && !bytes[i].is_ascii_whitespace()
                 && !bytes[i].is_ascii_punctuation()
             {
+                if split_camel && is_camel_boundary(bytes, i) {
+                    break;
+                }
                 i += 1;
             }
             &bytes[start..i]

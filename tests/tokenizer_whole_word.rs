@@ -2,7 +2,7 @@ use std::fs::File;
 use std::io::Write;
 use std::mem::size_of;
 
-use m2v::format::{fnv1a_64, Header, VocabSlot, FLAG_LOWERCASE, MAGIC, VERSION_V1};
+use m2v::format::{fnv1a_64, Header, VocabSlot, FLAG_LOWERCASE, FLAG_SPLIT_CAMEL, MAGIC, VERSION_V1};
 use m2v::{Embedder, OpenOptions};
 
 fn build_vocab_m2v(flags: u16, tokens: &[&str]) -> Vec<u8> {
@@ -88,6 +88,37 @@ fn whole_word_lookup_and_lowercase() {
     let mut ids = Vec::new();
     emb.tokenize_each("  Hello,   WORLD!  unknown ", |id| ids.push(id));
     assert_eq!(ids, vec![0, 1, 2]);
+
+    let _ = std::fs::remove_file(&path);
+}
+
+#[test]
+fn camel_case_splitting_and_snake_case() {
+    let vocab = [
+        "search",  // 0
+        "with",    // 1
+        "filter",  // 2
+        "pascal",  // 3
+        "case",    // 4
+        "acronym", // 5
+        "http",    // 6
+        "server",  // 7
+        "snake",   // 8
+    ];
+    let data = build_vocab_m2v(FLAG_LOWERCASE | FLAG_SPLIT_CAMEL, &vocab);
+    let path = std::env::temp_dir().join("m2v_test_camel_split.m2v");
+    {
+        let mut f = File::create(&path).unwrap();
+        f.write_all(&data).unwrap();
+    }
+
+    let emb = Embedder::<4>::open(&path, OpenOptions::default()).unwrap();
+
+    let mut ids = Vec::new();
+    emb.tokenize_each("searchWithFilter PascalCase acronymHTTPServer snake_case", |id| {
+        ids.push(id)
+    });
+    assert_eq!(ids, vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 4]);
 
     let _ = std::fs::remove_file(&path);
 }

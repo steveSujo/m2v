@@ -18,7 +18,7 @@ weights_offset Weight Matrix ([i8; vocab_size * dims], 32-byte aligned)
 | :--- | :--- | :--- | :--- |
 | `0..8` | `magic` | `[u8; 8]` | `b"M2V_DATA"` |
 | `8..10` | `version` | `u16` | Format version (`1`) |
-| `10..12` | `flags` | `u16` | Bit 0: `HAS_COL_SCALES`, Bit 1: `LOWERCASE`, Bit 2: `WORDPIECE` |
+| `10..12` | `flags` | `u16` | Bit 0: `HAS_COL_SCALES`, Bit 1: `LOWERCASE`, Bit 2: `WORDPIECE`, Bit 3: `SPLIT_CAMEL` |
 | `12..16` | `dims` | `u32` | Embedding dimensions (e.g., `256` or `384`) |
 | `16..20` | `vocab_size` | `u32` | Number of token rows (`vocab_size <= 65535` in v1) |
 | `20..24` | `table_cap` | `u32` | Hash table capacity (power of 2, `table_cap > 0`, load factor <= 50%) |

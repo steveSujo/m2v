@@ -12,6 +12,8 @@ pub const FLAG_HAS_COL_SCALES: u16 = 1 << 0;
 pub const FLAG_LOWERCASE: u16 = 1 << 1;
 /// Flag bit indicating WordPiece `##` subword continuation fallback is enabled.
 pub const FLAG_WORDPIECE: u16 = 1 << 2;
+/// Flag bit indicating ASCII camelCase / PascalCase transitions should split into sub-spans.
+pub const FLAG_SPLIT_CAMEL: u16 = 1 << 3;
 
 /// 64-byte `.m2v` v1 file header with zero internal or tail padding.
 #[repr(C)]
