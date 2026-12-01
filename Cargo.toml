@@ -1,6 +1,6 @@
 [package]
 name = "m2v"
-version = "0.9.2"
+version = "0.9.3"
 edition = "2021"
 description = "Pure-Rust, zero-allocation runtime for Model2Vec static embeddings"
 license = "MIT OR Apache-2.0"
@@ -8,6 +8,14 @@ readme = "README.md"
 homepage = "https://huggingface.co/steveSujo/m2v-models"
 keywords = ["embeddings", "model2vec", "nlp", "simd", "wasm"]
 categories = ["algorithms", "science", "text-processing"]
+exclude = [
+    ".github/",
+    ".gitignore",
+    ".rough_docs/",
+    ".venv/",
+    "python/",
+    "tests/e2e_parity.rs",
+]
 
 [features]
 default = []
