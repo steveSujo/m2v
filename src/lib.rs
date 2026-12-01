@@ -1,5 +1,6 @@
 pub mod embedder;
 pub mod format;
+pub mod simd;
 pub mod tokenizer;
 
 pub use embedder::Embedder;

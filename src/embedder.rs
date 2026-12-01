@@ -195,8 +195,8 @@ impl<const D: usize> Embedder<D> {
     }
 
     /// Zero-allocation embed into a caller-provided stack buffer.
-    pub fn embed_into(&self, _text: &str, _out: &mut [f32; D]) -> usize {
-        todo!("TASK-M3-001")
+    pub fn embed_into(&self, text: &str, out: &mut [f32; D]) -> usize {
+        crate::simd::embed_into_impl(self, text, out)
     }
 
     /// Convenience wrapper returning an owned array.
