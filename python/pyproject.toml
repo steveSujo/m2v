@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "m2v-distill"
-version = "0.5.2"
+version = "0.5.3"
 description = "Offline distillation and .m2v v1 binary packer for m2v"
 requires-python = ">=3.10"
 dependencies = [
