@@ -1,5 +1,5 @@
 use crate::embedder::Embedder;
-use crate::format::{fnv1a_64, FLAG_LOWERCASE};
+use crate::format::{fnv1a_64, FLAG_LOWERCASE, FLAG_WORDPIECE};
 
 #[inline]
 pub(crate) fn probe_vocab<const D: usize>(emb: &Embedder<D>, token: &[u8]) -> Option<u32> {
@@ -27,6 +27,82 @@ pub(crate) fn probe_vocab<const D: usize>(emb: &Embedder<D>, token: &[u8]) -> Op
     }
 }
 
+#[inline]
+fn is_utf8_cont(b: u8) -> bool {
+    (b & 0xC0) == 0x80
+}
+
+fn tokenize_wordpiece<const D: usize>(
+    emb: &Embedder<D>,
+    word: &[u8],
+    emitted: &mut usize,
+    mut f: impl FnMut(u32),
+) {
+    let mut wp_buf = [0u8; 68];
+    wp_buf[0] = b'#';
+    wp_buf[1] = b'#';
+
+    let mut subwords = [0u32; 64];
+    let mut sub_count = 0usize;
+    let mut start = 0usize;
+    let mut is_bad = false;
+
+    while start < word.len() {
+        let mut end = word.len();
+        let mut matched: Option<(u32, usize)> = None;
+
+        while start < end {
+            let chunk_len = end - start;
+            let hit = if start == 0 {
+                probe_vocab(emb, &word[0..end])
+            } else if 2 + chunk_len <= wp_buf.len() {
+                wp_buf[2..2 + chunk_len].copy_from_slice(&word[start..end]);
+                probe_vocab(emb, &wp_buf[..2 + chunk_len])
+            } else {
+                None
+            };
+
+            if let Some(id) = hit {
+                matched = Some((id, end));
+                break;
+            }
+
+            end -= 1;
+            while end > start && is_utf8_cont(word[end]) {
+                end -= 1;
+            }
+        }
+
+        if let Some((id, next_start)) = matched {
+            if sub_count >= subwords.len() {
+                is_bad = true;
+                break;
+            }
+            subwords[sub_count] = id;
+            sub_count += 1;
+            start = next_start;
+        } else {
+            is_bad = true;
+            break;
+        }
+    }
+
+    if is_bad {
+        if emb.unk_id != u32::MAX && *emitted < emb.max_tokens {
+            f(emb.unk_id);
+            *emitted += 1;
+        }
+    } else {
+        for &id in &subwords[..sub_count] {
+            if *emitted >= emb.max_tokens {
+                break;
+            }
+            f(id);
+            *emitted += 1;
+        }
+    }
+}
+
 pub(crate) fn tokenize_each_impl<const D: usize>(
     emb: &Embedder<D>,
     text: &str,
@@ -38,6 +114,7 @@ pub(crate) fn tokenize_each_impl<const D: usize>(
 
     let bytes = text.as_bytes();
     let lowercase = (emb.flags & FLAG_LOWERCASE) != 0;
+    let wordpiece = (emb.flags & FLAG_WORDPIECE) != 0;
     let mut lower_buf = [0u8; 64];
     let mut emitted = 0usize;
     let mut i = 0usize;
@@ -83,6 +160,8 @@ pub(crate) fn tokenize_each_impl<const D: usize>(
         if let Some(id) = probe_vocab(emb, word) {
             f(id);
             emitted += 1;
+        } else if wordpiece && word.len() <= 64 {
+            tokenize_wordpiece(emb, word, &mut emitted, &mut f);
         } else if emb.unk_id != u32::MAX {
             f(emb.unk_id);
             emitted += 1;
