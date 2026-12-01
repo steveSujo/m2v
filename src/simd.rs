@@ -150,6 +150,15 @@ pub fn cosine_scalar<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
 }
 
 /// Computes cosine similarity (dot product for L2-normalized vectors) using SIMD dispatch.
+///
+/// # Examples
+///
+/// ```
+/// let a = [1.0f32, 0.0, 0.0, 0.0];
+/// let b = [0.0f32, 1.0, 0.0, 0.0];
+/// assert!((m2v::cosine(&a, &a) - 1.0).abs() < 1e-6);
+/// assert!(m2v::cosine(&a, &b).abs() < 1e-6);
+/// ```
 #[inline]
 pub fn cosine<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
     #[cfg(target_arch = "x86_64")]

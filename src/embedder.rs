@@ -88,8 +88,26 @@ fn checked_end(offset: u64, byte_len: usize, file_len: usize) -> Result<usize, M
 }
 
 impl<const D: usize> Embedder<D> {
-    /// Opens and validates an `.m2v` file via zero-copy mmap.
+    /// Opens and validates an `.m2v` file via zero-copy `mmap`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`M2vError::Io`] if the file cannot be opened or mapped,
+    /// [`M2vError::InvalidHeader`] if magic bytes or version do not match v1,
+    /// [`M2vError::DimMismatch`] if the file dimensions differ from `D`,
+    /// [`M2vError::CorruptLayout`] if offsets or alignment fail validation, or
+    /// [`M2vError::ChecksumMismatch`] when `verify_checksum` is enabled and CRC32 fails.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use m2v::{Embedder, OpenOptions};
+    ///
+    /// let emb = Embedder::<256>::open("blink-8m-256.m2v", OpenOptions::default())?;
+    /// # Ok::<(), m2v::M2vError>(())
+    /// ```
     #[cfg(not(target_arch = "wasm32"))]
+    #[cfg_attr(docsrs, doc(cfg(not(target_arch = "wasm32"))))]
     pub fn open(path: impl AsRef<Path>, opts: OpenOptions) -> Result<Self, M2vError> {
         let file = File::open(path)?;
         // Safety: The file is opened read-only and we treat the mapping as immutable.
@@ -98,16 +116,28 @@ impl<const D: usize> Embedder<D> {
     }
 
     /// Validates and wraps a static `.m2v` byte slice (for `include_bytes!` or `wasm32`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`M2vError`] if header, dimension, layout, or checksum validation fails.
     pub fn from_bytes(bytes: &'static [u8], opts: OpenOptions) -> Result<Self, M2vError> {
         Self::from_buffer(Buffer::Bytes(bytes), opts)
     }
 
     /// Validates and wraps an owned `.m2v` byte buffer (for `wasm32` or preloaded assets).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`M2vError`] if header, dimension, layout, or checksum validation fails.
     pub fn from_owned(bytes: Box<[u8]>, opts: OpenOptions) -> Result<Self, M2vError> {
         Self::from_buffer(Buffer::Owned(bytes), opts)
     }
 
     /// Validates and wraps a shared immutable `.m2v` buffer (`Arc<[u8]>`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`M2vError`] if header, dimension, layout, or checksum validation fails.
     pub fn from_shared(bytes: impl Into<Arc<[u8]>>, opts: OpenOptions) -> Result<Self, M2vError> {
         Self::from_buffer(Buffer::Shared(bytes.into()), opts)
     }
@@ -246,7 +276,21 @@ impl<const D: usize> Embedder<D> {
         })
     }
 
-    /// Zero-allocation embed into a caller-provided stack buffer.
+    /// Encodes `text` into a caller-provided `[f32; D]` stack buffer with zero heap allocations.
+    ///
+    /// Returns the number of matched tokens pooled (`0` if empty or OOV-only, leaving `out` zeroed).
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use m2v::{Embedder, OpenOptions};
+    ///
+    /// let emb = Embedder::<256>::open("blink-8m-256.m2v", OpenOptions::default())?;
+    /// let mut out = [0.0f32; 256];
+    /// let count = emb.embed_into("zero-allocation embeddings", &mut out);
+    /// assert!(count > 0);
+    /// # Ok::<(), m2v::M2vError>(())
+    /// ```
     pub fn embed_into(&self, text: &str, out: &mut [f32; D]) -> usize {
         crate::simd::embed_into_impl(self, text, out)
     }
@@ -259,6 +303,10 @@ impl<const D: usize> Embedder<D> {
     }
 
     /// Encodes a slice of texts into caller-provided output buffers without extra allocations.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `texts.len() != out.len()`.
     pub fn embed_batch_into<S: AsRef<str>>(&self, texts: &[S], out: &mut [[f32; D]]) {
         assert_eq!(
             texts.len(),
@@ -271,7 +319,12 @@ impl<const D: usize> Embedder<D> {
     }
 
     /// Encodes a slice of texts in parallel using `rayon` into caller-provided output buffers.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `texts.len() != out.len()`.
     #[cfg(feature = "rayon")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "rayon")))]
     pub fn par_embed_batch_into<S: AsRef<str> + Sync>(&self, texts: &[S], out: &mut [[f32; D]]) {
         use rayon::prelude::*;
 

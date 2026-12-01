@@ -19,17 +19,29 @@ pub const FLAG_SPLIT_CAMEL: u16 = 1 << 3;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Header {
+    /// Magic bytes (`b"M2V_DATA"`).
     pub magic: [u8; 8],
+    /// Binary format version (`1` for `.m2v` v1).
     pub version: u16,
+    /// Bitmask of tokenizer and scale flags (`FLAG_*`).
     pub flags: u16,
+    /// Embedding vector dimension count `D`.
     pub dims: u32,
+    /// Number of token rows in the vocabulary.
     pub vocab_size: u32,
+    /// Power-of-two capacity of the open-addressed hash table.
     pub table_cap: u32,
+    /// Fallback token ID for out-of-vocabulary inputs (`u32::MAX` if disabled).
     pub unk_id: u32,
+    /// IEEE CRC32 checksum of the payload starting at byte offset `64`.
     pub checksum: u32,
+    /// Byte offset of the [`VocabSlot`] table.
     pub vocab_offset: u64,
+    /// Byte offset of the UTF-8 token string arena.
     pub strings_offset: u64,
+    /// Byte offset of `row_scales` (followed by optional `col_scales`).
     pub scales_offset: u64,
+    /// Byte offset of the 32-byte-aligned `i8` quantized weight matrix.
     pub weights_offset: u64,
 }
 
@@ -37,9 +49,13 @@ pub struct Header {
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct VocabSlot {
+    /// FNV-1a 64-bit hash of the token bytes (`0` denotes an empty slot).
     pub hash: u64,
+    /// Byte offset into the UTF-8 string arena.
     pub str_offset: u32,
+    /// Length of the token string in bytes.
     pub str_len: u16,
+    /// Row index into `row_scales` and `weights`.
     pub token_id: u16,
 }
 
