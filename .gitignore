@@ -1,0 +1,20 @@
+# Rough planning, tasks, and reports
+.rough_docs/
+AGENTS.md
+
+# Holix local index and vector router
+.holix/
+
+# Rust / Python build and environment artifacts
+target/
+Cargo.lock
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.swp
