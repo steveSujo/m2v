@@ -9,6 +9,7 @@ import numpy as np
 FLAG_HAS_COL_SCALES = 1 << 0
 FLAG_LOWERCASE = 1 << 1
 FLAG_WORDPIECE = 1 << 2
+FLAG_SPLIT_CAMEL = 1 << 3
 NO_UNK_ID = 0xFFFFFFFF
 MAX_VOCAB_SIZE = 65535
 
@@ -37,6 +38,15 @@ def _detect_lowercase(tokenizer: Any) -> bool:
     return "lowercase=true" in desc or '"lowercase":true' in desc or '"lowercase": true' in desc
 
 
+def _detect_wordpiece(tokenizer: Any, has_hash_prefix: bool) -> bool:
+    if has_hash_prefix:
+        return True
+    model = getattr(tokenizer, "model", None)
+    if model is None:
+        return False
+    return "wordpiece" in type(model).__name__.lower() or "wordpiece" in str(model).lower()
+
+
 def extract_vocab_and_flags(
     tokenizer: Any,
 ) -> tuple[list[tuple[int, int, int]], bytearray, int, int]:
@@ -48,11 +58,11 @@ def extract_vocab_and_flags(
     sorted_items = sorted(vocab_map.items(), key=lambda kv: kv[1])
     strings_blob = bytearray()
     entries: list[tuple[int, int, int]] = []
-    has_wordpiece = False
+    has_hash_prefix = False
 
     for token, token_id in sorted_items:
         if token.startswith("##"):
-            has_wordpiece = True
+            has_hash_prefix = True
         encoded = token.encode("utf-8")
         str_offset = len(strings_blob)
         strings_blob.extend(encoded)
@@ -61,7 +71,7 @@ def extract_vocab_and_flags(
     flags = 0
     if _detect_lowercase(tokenizer):
         flags |= FLAG_LOWERCASE
-    if has_wordpiece:
+    if _detect_wordpiece(tokenizer, has_hash_prefix):
         flags |= FLAG_WORDPIECE
 
     unk_raw = tokenizer.token_to_id("[UNK]")
@@ -84,8 +94,13 @@ def load_f32_model(
 
         model = StaticModel.from_pretrained(model_name)
         weights = np.asarray(model.embedding, dtype=np.float32)
-        if weights.ndim == 2 and weights.shape[1] > dims:
-            weights = weights[:, :dims]
+        if weights.ndim == 2:
+            if weights.shape[1] < dims:
+                raise ValueError(
+                    f"pretrained model has {weights.shape[1]} dims, fewer than requested --dims {dims}"
+                )
+            if weights.shape[1] > dims:
+                weights = weights[:, :dims]
     else:
         import inspect
 

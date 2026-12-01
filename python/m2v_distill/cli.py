@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from m2v_distill.distill import extract_vocab_and_flags, load_f32_model
+from m2v_distill.distill import FLAG_SPLIT_CAMEL, extract_vocab_and_flags, load_f32_model
 from m2v_distill.pack import HEADER_FORMAT, MAGIC, VERSION_V1, pack_m2v
 from m2v_distill.quantize import build_vocab_table, fnv1a_64, quantize_rows_i8
 
@@ -114,6 +114,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--device", default="cpu", help="Torch device (cpu, cuda, mps)")
     parser.add_argument("--output", type=Path, required=True, help="Destination .m2v file path")
     parser.add_argument(
+        "--split-camel",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Split ASCII camelCase/PascalCase identifiers at runtime",
+    )
+    parser.add_argument(
         "--verify",
         action="store_true",
         help="Run post-pack hash round-trip and cosine parity checks",
@@ -141,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
         device=args.device,
     )
     entries, strings_blob, flags, unk_id = extract_vocab_and_flags(tokenizer)
+    if args.split_camel:
+        flags |= FLAG_SPLIT_CAMEL
     q_weights, row_scales = quantize_rows_i8(f32_weights)
     table_bytes, table_cap = build_vocab_table(entries, strings_blob)
 
