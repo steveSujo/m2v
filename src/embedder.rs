@@ -207,8 +207,8 @@ impl<const D: usize> Embedder<D> {
     }
 
     /// Streams token IDs without allocating, invoking `f` for each matched token.
-    pub fn tokenize_each(&self, _text: &str, _f: impl FnMut(u32)) {
-        todo!("TASK-M2-001")
+    pub fn tokenize_each(&self, text: &str, f: impl FnMut(u32)) {
+        crate::tokenizer::tokenize_each_impl(self, text, f);
     }
 
     /// Returns the number of token rows in the vocabulary.
