@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python test dependencies
+        run: python -m pip install --upgrade pip numpy pytest ruff
+
+      - name: Lint and test Python packer
+        run: |
+          ruff check python
+          python -m pytest python/tests
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Lint and test Rust runtime (including Python->Rust E2E)
+        env:
+          M2V_PYTHON: python
+        run: |
+          cargo clippy --all-targets -- -D warnings
+          cargo test --all-targets
