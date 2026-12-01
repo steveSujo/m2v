@@ -255,6 +255,36 @@ impl<const D: usize> Embedder<D> {
         out
     }
 
+    /// Encodes a slice of texts into caller-provided output buffers without extra allocations.
+    pub fn embed_batch_into<S: AsRef<str>>(&self, texts: &[S], out: &mut [[f32; D]]) {
+        assert_eq!(
+            texts.len(),
+            out.len(),
+            "texts and out slice lengths must match"
+        );
+        for (text, dst) in texts.iter().zip(out.iter_mut()) {
+            self.embed_into(text.as_ref(), dst);
+        }
+    }
+
+    /// Encodes a slice of texts in parallel using `rayon` into caller-provided output buffers.
+    #[cfg(feature = "rayon")]
+    pub fn par_embed_batch_into<S: AsRef<str> + Sync>(&self, texts: &[S], out: &mut [[f32; D]]) {
+        use rayon::prelude::*;
+
+        assert_eq!(
+            texts.len(),
+            out.len(),
+            "texts and out slice lengths must match"
+        );
+        texts
+            .par_iter()
+            .zip(out.par_iter_mut())
+            .for_each(|(text, dst)| {
+                self.embed_into(text.as_ref(), dst);
+            });
+    }
+
     /// Streams token IDs without allocating, invoking `f` for each matched token.
     pub fn tokenize_each(&self, text: &str, f: impl FnMut(u32)) {
         crate::tokenizer::tokenize_each_impl(self, text, f);

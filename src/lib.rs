@@ -4,6 +4,15 @@ pub mod simd;
 pub mod tokenizer;
 
 pub use embedder::Embedder;
+pub use simd::cosine;
+
+/// Returns a zero-copy little-endian byte slice view over a fixed-size embedding array.
+#[cfg(target_endian = "little")]
+#[inline]
+pub fn as_le_bytes<const D: usize>(vec: &[f32; D]) -> &[u8] {
+    // Safety: [f32; D] is contiguous, initialized, and matches little-endian IEEE-754 layout on little-endian targets.
+    unsafe { std::slice::from_raw_parts(vec.as_ptr().cast::<u8>(), std::mem::size_of_val(vec)) }
+}
 
 /// Errors returned when opening or validating an `.m2v` embedding file.
 #[derive(Debug, thiserror::Error)]

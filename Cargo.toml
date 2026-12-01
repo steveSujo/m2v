@@ -1,12 +1,17 @@
 [package]
 name = "m2v"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 description = "Pure-Rust, zero-allocation runtime for Model2Vec static embeddings"
 license = "MIT OR Apache-2.0"
 
+[features]
+default = []
+rayon = ["dep:rayon"]
+
 [dependencies]
 crc32fast = "1.4"
+rayon = { version = "1.10", optional = true }
 thiserror = "2.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

@@ -139,3 +139,88 @@ pub(crate) fn embed_into_impl<const D: usize>(
     }
     count
 }
+
+/// Scalar reference dot product for unit-normalized embeddings.
+pub fn cosine_scalar<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
+    let mut acc = 0.0f32;
+    for i in 0..D {
+        acc += a[i] * b[i];
+    }
+    acc
+}
+
+/// Computes cosine similarity (dot product for L2-normalized vectors) using SIMD dispatch.
+#[inline]
+pub fn cosine<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
+    #[cfg(target_arch = "x86_64")]
+    {
+        if is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma") {
+            // Safety: Feature detection confirmed AVX2 and FMA support; a and b have length D.
+            return unsafe { cosine_avx2_fma(a, b) };
+        }
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    {
+        // Safety: NEON is mandatory on aarch64; a and b have length D.
+        return unsafe { cosine_neon(a, b) };
+    }
+
+    #[allow(unreachable_code)]
+    cosine_scalar(a, b)
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2,fma")]
+unsafe fn cosine_avx2_fma<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
+    use std::arch::x86_64::*;
+
+    let mut acc = _mm256_setzero_ps();
+    let mut i = 0usize;
+
+    while i + 8 <= D {
+        // Safety: i + 8 <= D ensures valid 8-f32 unaligned reads from a and b.
+        let va = unsafe { _mm256_loadu_ps(a.as_ptr().add(i)) };
+        let vb = unsafe { _mm256_loadu_ps(b.as_ptr().add(i)) };
+        acc = _mm256_fmadd_ps(va, vb, acc);
+        i += 8;
+    }
+
+    let hi128 = _mm256_extractf128_ps(acc, 1);
+    let lo128 = _mm256_castps256_ps128(acc);
+    let sum128 = _mm_add_ps(lo128, hi128);
+    let shuf = _mm_movehdup_ps(sum128);
+    let sums = _mm_add_ps(sum128, shuf);
+    let shuf2 = _mm_movehl_ps(sums, sums);
+    let total = _mm_add_ss(sums, shuf2);
+    let mut res = _mm_cvtss_f32(total);
+
+    while i < D {
+        res += a[i] * b[i];
+        i += 1;
+    }
+    res
+}
+
+#[cfg(target_arch = "aarch64")]
+unsafe fn cosine_neon<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
+    use std::arch::aarch64::*;
+
+    let mut acc = vdupq_n_f32(0.0);
+    let mut i = 0usize;
+
+    while i + 4 <= D {
+        // Safety: i + 4 <= D ensures valid 4-f32 reads from a and b.
+        let va = unsafe { vld1q_f32(a.as_ptr().add(i)) };
+        let vb = unsafe { vld1q_f32(b.as_ptr().add(i)) };
+        acc = vfmaq_f32(acc, va, vb);
+        i += 4;
+    }
+
+    let mut res = vaddvq_f32(acc);
+    while i < D {
+        res += a[i] * b[i];
+        i += 1;
+    }
+    res
+}
