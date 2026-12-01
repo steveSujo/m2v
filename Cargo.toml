@@ -1,10 +1,11 @@
 [package]
 name = "m2v"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 description = "Pure-Rust, zero-allocation runtime for Model2Vec static embeddings"
 license = "MIT OR Apache-2.0"
 
 [dependencies]
+crc32fast = "1.4"
 memmap2 = "0.9"
 thiserror = "2.0"

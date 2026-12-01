@@ -1,6 +1,7 @@
+pub mod embedder;
 pub mod format;
 
-use std::path::Path;
+pub use embedder::Embedder;
 
 /// Errors returned when opening or validating an `.m2v` embedding file.
 #[derive(Debug, thiserror::Error)]
@@ -37,44 +38,5 @@ impl Default for OpenOptions {
             verify_checksum: false,
             max_tokens: 256,
         }
-    }
-}
-
-/// Zero-allocation static embedding runtime backed by an immutable memory map.
-pub struct Embedder<const D: usize = 384> {
-    _mmap: Option<memmap2::Mmap>,
-    _marker: std::marker::PhantomData<[f32; D]>,
-}
-
-// Safety: Embedder owns an immutable memory mapping once constructed.
-unsafe impl<const D: usize> Send for Embedder<D> {}
-unsafe impl<const D: usize> Sync for Embedder<D> {}
-
-impl<const D: usize> Embedder<D> {
-    /// Opens and validates an `.m2v` file via zero-copy mmap.
-    pub fn open(_path: impl AsRef<Path>, _opts: OpenOptions) -> Result<Self, M2vError> {
-        todo!("TASK-M0-001")
-    }
-
-    /// Zero-allocation embed into a caller-provided stack buffer.
-    pub fn embed_into(&self, _text: &str, _out: &mut [f32; D]) -> usize {
-        todo!("TASK-M0-001")
-    }
-
-    /// Convenience wrapper returning an owned array.
-    pub fn embed(&self, text: &str) -> [f32; D] {
-        let mut out = [0.0f32; D];
-        self.embed_into(text, &mut out);
-        out
-    }
-
-    /// Streams token IDs without allocating, invoking `f` for each matched token.
-    pub fn tokenize_each(&self, _text: &str, _f: impl FnMut(u32)) {
-        todo!("TASK-M0-001")
-    }
-
-    /// Returns the number of token rows in the vocabulary.
-    pub fn vocab_size(&self) -> usize {
-        todo!("TASK-M0-001")
     }
 }
