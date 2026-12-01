@@ -84,6 +84,27 @@ cargo run --example sqlite_vec -- blink-8m-256.m2v
 cargo run --example orion_search -- blink-8m-256.m2v
 ```
 
+## Benchmarks
+
+Release measurements on `AMD Ryzen 5 4600H` (6C/12T Zen 2, AVX2+FMA, Windows) running `examples/bench_m2v.rs` against `blink-8m-256.m2v` (`256` dims, `30,000` WordPiece tokens, `8.62 MiB`):
+
+| Benchmark | Workload | Mean Latency | Throughput |
+| :--- | :--- | :---: | :---: |
+| `open_no_crc` | `mmap` + `65,536`-slot bounds scan | `2.00 ms` | n/a |
+| `open_crc` | `mmap` + bounds scan + IEEE CRC32 | `10.22 ms` | n/a |
+| `emb_short` | `4`-token query | `1.23 us` | `814,929 ops/s` |
+| `emb_medium` | `20`-token sentence | `3.44 us` | `~290,700 ops/s` |
+| `emb_long` | `256`-token capped paragraph | `34.54 us` | `~28,950 ops/s` |
+| `mt_8_threads` | `8` threads sharing `Arc<Embedder<256>>` (`20` tokens) | n/a | `1.59M embeds/s` |
+
+Sharing one `mmap` across 8 worker threads scales linearly without lock contention because each thread pools into its own stack `[f32; 256]` buffer.
+
+Reproduce locally:
+
+```sh
+cargo run --release --example bench_m2v -- blink-8m-256.m2v
+```
+
 ## Binary Format
 
 See `SPEC.md` included in this crate for the full `.m2v` v1 binary layout, alignment rules, FNV-1a open-addressed hash table, and int8 quantization details.
