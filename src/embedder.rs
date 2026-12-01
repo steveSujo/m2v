@@ -8,7 +8,7 @@ use crate::format::{Header, VocabSlot, FLAG_HAS_COL_SCALES, MAGIC, VERSION_V1};
 use crate::{M2vError, OpenOptions};
 
 /// Zero-allocation static embedding runtime backed by an immutable memory map.
-pub struct Embedder<const D: usize = 384> {
+pub struct Embedder<const D: usize = 256> {
     pub(crate) _mmap: Mmap,
     #[allow(dead_code)]
     pub(crate) flags: u16,

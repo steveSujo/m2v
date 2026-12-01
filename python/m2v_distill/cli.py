@@ -103,7 +103,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Load an existing Model2Vec model and slice/quantize it",
     )
-    parser.add_argument("--dims", type=int, default=384, help="Target output dimensions")
+    parser.add_argument("--dims", type=int, default=256, help="Target output dimensions")
     parser.add_argument("--vocab", type=Path, default=None, help="Optional domain vocab file")
     parser.add_argument(
         "--apply-zipf",

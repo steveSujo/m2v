@@ -19,7 +19,7 @@ weights_offset Weight Matrix ([i8; vocab_size * dims], 32-byte aligned)
 | `0..8` | `magic` | `[u8; 8]` | `b"M2V_DATA"` |
 | `8..10` | `version` | `u16` | Format version (`1`) |
 | `10..12` | `flags` | `u16` | Bit 0: `HAS_COL_SCALES`, Bit 1: `LOWERCASE`, Bit 2: `WORDPIECE` |
-| `12..16` | `dims` | `u32` | Embedding dimensions (e.g., `384`) |
+| `12..16` | `dims` | `u32` | Embedding dimensions (e.g., `256` or `384`) |
 | `16..20` | `vocab_size` | `u32` | Number of token rows (`vocab_size <= 65535` in v1) |
 | `20..24` | `table_cap` | `u32` | Hash table capacity (power of 2, `table_cap > 0`, load factor <= 50%) |
 | `24..28` | `unk_id` | `u32` | `[UNK]` token row index, or `0xFFFFFFFF` if absent |
@@ -42,8 +42,8 @@ Placing `checksum` before the four `u64` offsets eliminates `#[repr(C)]` struct 
 
 ## Invariants
 
-1. `vocab_size <= 65535` so every valid row index fits in `VocabSlot::token_id: u16`.
+1. `vocab_size <= 65535` so every valid row index fits in `VocabSlot::token_id: u16` (accommodates `blink-code-16M` at `62500` and `blink-8M` at `30000`).
 2. `table_cap.is_power_of_two()` and at least one empty slot (`hash == 0`) exists so linear probing always terminates.
 3. Every non-empty slot satisfies `str_offset + str_len <= strings_len` and `token_id < vocab_size`.
-4. `weights_offset % 32 == 0` so 384-dim `i8` rows (`12 * 32` bytes) align cleanly to 32-byte AVX2 lanes.
+4. `weights_offset % 32 == 0` so 256-dim `i8` rows (`8 * 32` bytes) and 384-dim `i8` rows (`12 * 32` bytes) align cleanly to 32-byte AVX2 lanes.
 5. `hash == 0` is reserved for empty slots; if FNV-1a produces `0`, map it to `1`.

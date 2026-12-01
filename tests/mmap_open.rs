@@ -117,3 +117,20 @@ fn open_valid_m2v_file() {
 
     let _ = std::fs::remove_file(&path);
 }
+
+#[test]
+fn open_default_256_m2v_file() {
+    let data = build_valid_m2v_bytes(256, &["blink", "code"]);
+    let path = std::env::temp_dir().join("m2v_test_open_default_256.m2v");
+    {
+        let mut f = File::create(&path).unwrap();
+        f.write_all(&data).unwrap();
+    }
+
+    // No turbofish: exercises default const D = 256.
+    let emb: Embedder = Embedder::open(&path, OpenOptions::default())
+        .expect("default Embedder should open 256-dim .m2v");
+    assert_eq!(emb.vocab_size(), 2);
+
+    let _ = std::fs::remove_file(&path);
+}

@@ -1,3 +1,6 @@
+#[cfg(target_endian = "big")]
+compile_error!("m2v requires a little-endian target");
+
 /// Magic bytes identifying an `.m2v` binary file.
 pub const MAGIC: [u8; 8] = *b"M2V_DATA";
 /// Current `.m2v` format version.
