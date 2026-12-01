@@ -70,6 +70,20 @@ Non-mmap constructors tolerate 1-byte-aligned buffers by reading vocabulary slot
 - `m2v::cosine`: SIMD-accelerated dot product for unit-normalized vectors, useful for exact in-memory top-K search over small catalogs.
 - `m2v::as_le_bytes`: returns a `&[u8]` view over `&[f32; D]` on little-endian targets so that vectors bind straight into SQLite `BLOB` columns without copying.
 
+## Examples
+
+Run the bundled integration recipes against a downloaded `.m2v` file:
+
+- `examples/in_memory_topk.rs`: zero-dependency exact top-K search over `Vec<[f32; 256]>` using `m2v::cosine`.
+- `examples/sqlite_vec.rs`: storing and querying `m2v::as_le_bytes` vectors inside SQLite (`rusqlite` `BLOB` rows).
+- `examples/orion_search.rs`: filtered HNSW vector indexing and `search_with_filter` with [`orion-vdb`](https://crates.io/crates/orion-vdb).
+
+```sh
+cargo run --example in_memory_topk -- blink-8m-256.m2v
+cargo run --example sqlite_vec -- blink-8m-256.m2v
+cargo run --example orion_search -- blink-8m-256.m2v
+```
+
 ## Binary Format
 
 See `SPEC.md` included in this crate for the full `.m2v` v1 binary layout, alignment rules, FNV-1a open-addressed hash table, and int8 quantization details.
