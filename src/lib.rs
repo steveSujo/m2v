@@ -1,3 +1,5 @@
+pub mod format;
+
 use std::path::Path;
 
 /// Errors returned when opening or validating an `.m2v` embedding file.
