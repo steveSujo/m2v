@@ -6,7 +6,7 @@
 //! AVX2+FMA or NEON, and writes unit L2-normalized `[f32; D]` vectors onto the stack.
 //!
 //! Pre-packed `.m2v` v1 binaries are hosted on Hugging Face at
-//! [huggingface.co/steveSujo/m2v-models](https://huggingface.co/steveSujo/m2v-models)
+//! [huggingface.co/dataDaemon/m2v-models](https://huggingface.co/dataDaemon/m2v-models)
 //! so that Rust applications can embed text without installing Python or PyTorch.
 //!
 //! ## Quick Start

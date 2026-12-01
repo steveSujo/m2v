@@ -4,7 +4,7 @@
 
 ## Pre-Packed Models
 
-Pre-packed, CRC32-verified `.m2v` v1 binaries are hosted on Hugging Face at [huggingface.co/steveSujo/m2v-models](https://huggingface.co/steveSujo/m2v-models) so that Rust applications can start embedding immediately without installing Python or PyTorch.
+Pre-packed, CRC32-verified `.m2v` v1 binaries are hosted on Hugging Face at [huggingface.co/dataDaemon/m2v-models](https://huggingface.co/dataDaemon/m2v-models) so that Rust applications can start embedding immediately without installing Python or PyTorch.
 
 | Model | Dimensions | Size | Payload CRC32 | Notes |
 | :--- | :--- | :--- | :--- | :--- |
@@ -16,7 +16,7 @@ Download a model directly:
 
 ```sh
 curl -L -o blink-8m-256.m2v \
-  https://huggingface.co/steveSujo/m2v-models/resolve/main/blink-8m-256.m2v
+  https://huggingface.co/dataDaemon/m2v-models/resolve/main/blink-8m-256.m2v
 ```
 
 ## Quick Start
