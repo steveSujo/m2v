@@ -6,11 +6,11 @@
 
 Pre-packed, CRC32-verified `.m2v` v1 binaries are hosted on Hugging Face at [huggingface.co/steveSujo/m2v-models](https://huggingface.co/steveSujo/m2v-models) so that Rust applications can start embedding immediately without installing Python or PyTorch.
 
-| Model | Dimensions | Size | Notes |
-| :--- | :--- | :--- | :--- |
-| `blink-8m-256.m2v` | `256` | `8.62 MiB` | General English prose, 30k WordPiece vocabulary |
-| `blink-code-16m-256.m2v` | `256` | `~17.3 MiB` | Source code retrieval, camelCase and snake_case aware |
-| `potion-retrieval-32m-256.m2v` | `256` | `~32 MiB` | High-recall 256-dim retrieval option |
+| Model | Dimensions | Size | Payload CRC32 | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| `blink-8m-256.m2v` | `256` | `8.62 MiB` | `0x6a345b86` | General English prose, 30k WordPiece vocabulary |
+| `blink-code-16m-256.m2v` | `256` | `17.93 MiB` | `0x5cd263bf` | Source code retrieval, camelCase and snake_case aware |
+| `potion-retrieval-32m-256.m2v` | `256` | `18.05 MiB` | `0x28c72c2c` | High-recall 256-dim retrieval option |
 
 Download a model directly:
 
