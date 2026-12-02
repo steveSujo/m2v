@@ -76,3 +76,17 @@ pub fn fnv1a_64(bytes: &[u8]) -> u64 {
         hash
     }
 }
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn verify_fnv1a_nonzero() {
+        let bytes: [u8; 8] = kani::any();
+        let len: usize = kani::any();
+        kani::assume(len <= bytes.len());
+        assert!(fnv1a_64(&bytes[..len]) != 0);
+    }
+}

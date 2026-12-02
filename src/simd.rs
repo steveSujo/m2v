@@ -233,3 +233,32 @@ unsafe fn cosine_neon<const D: usize>(a: &[f32; D], b: &[f32; D]) -> f32 {
     }
     res
 }
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(6)]
+    fn verify_scalar_l2_guard_and_tail() {
+        let mut out = [0.0f32; 4];
+        let row: [i8; 4] = kani::any();
+        let scale: f32 = kani::any();
+        kani::assume(scale.is_finite() && scale.abs() <= 100.0);
+
+        accumulate_row_scalar(&mut out, &row, scale);
+        finalize::<4>(&mut out, None);
+
+        for x in out {
+            assert!(x.is_finite());
+        }
+
+        // Degenerate zero-scale / zero-norm case must not divide by zero or produce NaN.
+        let mut zero_out = [0.0f32; 4];
+        accumulate_row_scalar(&mut zero_out, &row, 0.0);
+        finalize::<4>(&mut zero_out, None);
+        for x in zero_out {
+            assert!(x == 0.0);
+        }
+    }
+}

@@ -351,3 +351,54 @@ impl<const D: usize> Embedder<D> {
         self.vocab_size
     }
 }
+
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    #[kani::unwind(10)]
+    fn verify_from_bytes_pointer_bounds() {
+        let raw: [u8; 164] = kani::any();
+        // Safety: raw lives for the entire proof body and is only read immutably.
+        let static_slice: &'static [u8] =
+            unsafe { std::slice::from_raw_parts(raw.as_ptr(), raw.len()) };
+        let opts = OpenOptions {
+            verify_checksum: false,
+            max_tokens: 4,
+        };
+
+        if let Ok(emb) = Embedder::<4>::from_bytes(static_slice, opts) {
+            let slot_idx: usize = kani::any();
+            kani::assume(slot_idx <= emb.table_mask);
+            // Safety: from_buffer validated slots_ptr for table_cap elements.
+            let slot = unsafe { std::ptr::read_unaligned(emb.slots.add(slot_idx)) };
+            if slot.hash != 0 {
+                // Safety: from_buffer validated str_offset + str_len <= strings_len.
+                let s = unsafe {
+                    std::slice::from_raw_parts(
+                        emb.strings.add(slot.str_offset as usize),
+                        slot.str_len as usize,
+                    )
+                };
+                assert!(s.len() == slot.str_len as usize);
+                assert!((slot.token_id as usize) < emb.vocab_size);
+            }
+
+            if emb.vocab_size > 0 {
+                let tid: usize = kani::any();
+                kani::assume(tid < emb.vocab_size);
+                // Safety: from_buffer validated row_scales and weights for vocab_size rows of D=4.
+                let _scale = unsafe { std::ptr::read_unaligned(emb.row_scales.add(tid)) };
+                let row = unsafe { std::slice::from_raw_parts(emb.weights.add(tid * 4), 4) };
+                assert!(row.len() == 4);
+            }
+
+            if let Some(cs) = emb.col_scales {
+                let c_idx: usize = kani::any();
+                kani::assume(c_idx < 4);
+                let _c = unsafe { std::ptr::read_unaligned(cs.add(c_idx)) };
+            }
+        }
+    }
+}
